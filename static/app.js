@@ -65,6 +65,23 @@
     aiOptionsBox.classList.toggle("is-inactive", !isAiMode(getSelectedMode()));
   }
 
+  function setBadgeContent(el, icon, boldText, suffixText, codeText) {
+    el.textContent = "";
+    el.appendChild(document.createTextNode(`${icon} `));
+    const strong = document.createElement("strong");
+    strong.textContent = boldText;
+    el.appendChild(strong);
+    if (suffixText) {
+      el.appendChild(document.createTextNode(suffixText));
+    }
+    if (codeText) {
+      const code = document.createElement("code");
+      code.className = "install-cmd";
+      code.textContent = codeText;
+      el.appendChild(code);
+    }
+  }
+
   function renderGpuStatus(localAi) {
     localGpuBadge.classList.remove("ai-badge-info", "ai-badge-warn");
     headerGpuPill.classList.remove("is-ready", "is-warn");
@@ -72,8 +89,13 @@
     if (localAi && localAi.available && localAi.has_cuda) {
       headerGpuPill.textContent = `GPU 준비 완료 · ${localAi.device}`;
       headerGpuPill.classList.add("is-ready");
-      localGpuBadge.innerHTML =
-        `✅ <strong>내 PC GPU 준비 완료:</strong> ${localAi.device} (VRAM ~1.2GB 사용)`;
+      setBadgeContent(
+        localGpuBadge,
+        "✅",
+        "내 PC GPU 준비 완료:",
+        ` ${localAi.device} (VRAM ~1.2GB 사용)`,
+        null
+      );
       setSelectedMode("ai_2350");
     } else if (localAi && localAi.available && localAi.cpu_only_torch) {
       headerGpuPill.textContent = "CPU PyTorch 감지 (CUDA 재설치 필요)";
@@ -82,22 +104,35 @@
       const fixCmd =
         localAi.fix_hint ||
         ".\\.venv\\Scripts\\python.exe scripts/install_gpu.py";
-      localGpuBadge.innerHTML =
-        `⚠️ <strong>CPU 전용 PyTorch(${localAi.torch_version || ""})가 설치되어 있습니다.</strong>` +
-        `<code class="install-cmd">${fixCmd}</code>`;
+      setBadgeContent(
+        localGpuBadge,
+        "⚠️",
+        `CPU 전용 PyTorch(${localAi.torch_version || ""})가 설치되어 있습니다.`,
+        "",
+        fixCmd
+      );
     } else if (localAi && localAi.available) {
       headerGpuPill.textContent = "CPU 모드 (CUDA 미감지)";
       headerGpuPill.classList.add("is-warn");
       localGpuBadge.classList.add("ai-badge-warn");
-      localGpuBadge.innerHTML =
-        `⚠️ <strong>${localAi.device || "NVIDIA CUDA GPU가 감지되지 않았습니다."}</strong>`;
+      setBadgeContent(
+        localGpuBadge,
+        "⚠️",
+        localAi.device || "NVIDIA CUDA GPU가 감지되지 않았습니다.",
+        "",
+        null
+      );
     } else {
       headerGpuPill.textContent = "GPU 패키지 미설치";
       localGpuBadge.classList.add("ai-badge-info");
       const cmd = (localAi && localAi.install_hint) || ".\\.venv\\Scripts\\python.exe scripts/install_gpu.py";
-      localGpuBadge.innerHTML =
-        `ℹ️ <strong>내 PC GPU AI 생성을 위해 최초 1회 설치가 필요합니다:</strong>` +
-        `<code class="install-cmd">${cmd}</code>`;
+      setBadgeContent(
+        localGpuBadge,
+        "ℹ️",
+        "내 PC GPU AI 생성을 위해 최초 1회 설치가 필요합니다:",
+        "",
+        cmd
+      );
     }
   }
 
@@ -319,7 +354,7 @@
 
   function buildSampleSentence(chars, totalCount) {
     if (totalCount >= 10000) {
-      return "다람쥐 헌 쳇바퀴에 타고파! ㅋㅋㅋ ㅠㅠ 뷁·힣까지 모두 OK! 2026 MyFontMaker 12345";
+      return "다람쥐 헌 쳇바퀴에 타고파! ㅋㅋㅋ ㅠㅠ 뷁·힣까지 모두 OK! 2027 FontMakeronPC 12345";
     }
     if (totalCount >= 2000) {
       return "다람쥐 헌 쳇바퀴에 타고파. 안녕하세요, 내 손글씨로 만든 2,350자 한글 폰트입니다!";
@@ -331,10 +366,19 @@
     const previewFamily = `MFM_${data.job_id}`;
     await applyWebFont(previewFamily, data.ttf_url);
 
-    resultSummary.innerHTML =
-      `<strong>${data.font_name}</strong> 생성 완료 · ` +
-      `포함 글자 <strong>${data.glyph_count.toLocaleString()}자</strong>` +
-      (data.adopted_sample_count ? ` (샘플 ${data.adopted_sample_count}자 기반)` : "");
+    resultSummary.textContent = "";
+    const nameStrong = document.createElement("strong");
+    nameStrong.textContent = data.font_name;
+    resultSummary.appendChild(nameStrong);
+    resultSummary.appendChild(document.createTextNode(" 생성 완료 · 포함 글자 "));
+    const countStrong = document.createElement("strong");
+    countStrong.textContent = `${data.glyph_count.toLocaleString()}자`;
+    resultSummary.appendChild(countStrong);
+    if (data.adopted_sample_count) {
+      resultSummary.appendChild(
+        document.createTextNode(` (샘플 ${data.adopted_sample_count}자 기반)`)
+      );
+    }
 
     if (data.warnings && data.warnings.length > 0) {
       warningBox.textContent = data.warnings.join(" / ");

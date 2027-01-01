@@ -1,8 +1,9 @@
-"""One-command Windows NVIDIA GPU (CUDA) installer for MyFontMaker.
+"""One-command NVIDIA GPU (CUDA) installer for FontMakeronPC.
 
 Avoids pip's `--extra-index-url` pitfall where PyPI's CPU-only PyTorch wheel
 silently overrides the CUDA build. Run with:
-    .\\.venv\\Scripts\\python.exe scripts/install_gpu.py
+    .\\.venv\\Scripts\\python.exe scripts/install_gpu.py   (Windows)
+    ./.venv/bin/python scripts/install_gpu.py             (Linux)
 """
 
 from __future__ import annotations

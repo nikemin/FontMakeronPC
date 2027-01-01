@@ -1,1 +1,1 @@
-"""MyFontMaker core pipeline package."""
+"""FontMakeronPC core pipeline package."""

@@ -12,6 +12,8 @@ from __future__ import annotations
 import os
 import re
 import shutil
+import sys
+import threading
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -27,6 +29,15 @@ _SAFE_GLYPH_PNG_RE = re.compile(r"^uni([0-9A-Fa-f]{4,6})\.png$")
 _LOCAL_MODEL_ID = os.environ.get("MXFONTPP_MODEL_ID", "HERIUN/mxfontpp-korean-handwriting").strip()
 _CACHED_LOCAL_MODEL: Any = None
 _CACHED_LOCAL_DEVICE: str | None = None
+_LOCAL_GPU_LOCK = threading.Lock()
+
+
+def _default_python_cmd() -> str:
+    return r".\.venv\Scripts\python.exe" if sys.platform.startswith("win") else "./.venv/bin/python"
+
+
+def _default_install_cmd() -> str:
+    return f"{_default_python_cmd()} scripts/install_gpu.py"
 
 
 class GeneratorAPIError(MyFontMakerError):
@@ -101,7 +112,7 @@ class PassthroughGenerator(BaseFontGenerator):
 
 def get_local_gpu_status() -> dict[str, Any]:
     """Check whether local PyTorch + transformers + einops (and CUDA GPU) are ready."""
-    install_cmd = r".\.venv\Scripts\python.exe scripts/install_gpu.py"
+    install_cmd = _default_install_cmd()
     missing: list[str] = []
     for mod in ("torch", "torchvision", "transformers", "einops", "safetensors"):
         try:
@@ -144,8 +155,8 @@ def get_local_gpu_status() -> dict[str, Any]:
     if cpu_only:
         device_msg = f"CPU 전용 PyTorch({torch_ver})가 설치됨 — CUDA 버전으로 재설치 필요"
         fix_hint = (
-            r".\.venv\Scripts\python.exe -m pip install --force-reinstall --no-deps "
-            r"torch torchvision --index-url https://download.pytorch.org/whl/cu126"
+            f"{_default_python_cmd()} -m pip install --force-reinstall --no-deps "
+            "torch torchvision --index-url https://download.pytorch.org/whl/cu126"
         )
     else:
         device_msg = f"CPU (PyTorch CUDA {cuda_build} 설치됨 · NVIDIA 드라이버 미감지)"
@@ -332,7 +343,7 @@ def _get_local_mxfontpp_model() -> tuple[Any, str]:
     if not status["available"]:
         raise GeneratorAPIError(
             "내 PC 로컬 GPU AI 패키지가 아직 설치되지 않았습니다. "
-            "PowerShell에서 `.\\.venv\\Scripts\\python.exe -m pip install -r requirements-gpu.txt`를 실행해 주세요.",
+            f"터미널에서 `{_default_install_cmd()}`를 실행해 주세요.",
             status_code=400,
             details={"missing_packages": status["missing_packages"]},
         )
@@ -487,6 +498,21 @@ class LocalMXFontGenerator(BaseFontGenerator):
         self.adapt_steps = max(0, int(adapt_steps))
 
     def generate(
+        self,
+        input_dir: Path,
+        output_dir: Path,
+        target_chars: list[str] | None = None,
+        progress_callback: Callable[[int, str], None] | None = None,
+    ) -> GenerationResult:
+        with _LOCAL_GPU_LOCK:
+            return self._generate_locked(
+                input_dir,
+                output_dir,
+                target_chars=target_chars,
+                progress_callback=progress_callback,
+            )
+
+    def _generate_locked(
         self,
         input_dir: Path,
         output_dir: Path,

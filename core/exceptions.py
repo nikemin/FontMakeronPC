@@ -1,4 +1,4 @@
-"""Custom exception hierarchy for the MyFontMaker pipeline."""
+"""Custom exception hierarchy for the FontMakeronPC pipeline."""
 
 from __future__ import annotations
 
@@ -40,24 +40,9 @@ class InvalidImageError(MyFontMakerError):
     status_code = 400
 
 
-class LowResolutionError(MyFontMakerError):
-    code = "LOW_RESOLUTION"
-    status_code = 400
-
-
-class MarkerDetectionError(MyFontMakerError):
-    code = "MARKER_DETECTION_FAILED"
-    status_code = 422
-
-
 class EmptySheetError(MyFontMakerError):
     code = "EMPTY_SHEET"
     status_code = 422
-
-
-class TemplateError(MyFontMakerError):
-    code = "TEMPLATE_ERROR"
-    status_code = 400
 
 
 class FontBuildError(MyFontMakerError):

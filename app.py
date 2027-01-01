@@ -1,4 +1,4 @@
-"""FastAPI entrypoint for MyFontMaker (v1.0 — Freehand OCR + Local Windows GPU AI)."""
+"""FastAPI entrypoint for FontMakeronPC (v1.0 — Freehand OCR + Local PC GPU AI)."""
 
 from __future__ import annotations
 
@@ -34,15 +34,31 @@ _SAFE_CROP_ID_RE = re.compile(r"^c\d{3,4}$")
 _SAFE_FONT_FILE_RE = re.compile(r"^[a-zA-Z0-9_-]+\.ttf$")
 _ALLOWED_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tif", ".tiff"}
 _ALLOWED_STROKE_WEIGHTS = {"normal", "medium", "bold"}
+MAX_UPLOAD_BYTES = 25 * 1024 * 1024  # 25 MB
+MAX_WORKSPACE_DIRS = 20
 
 app = FastAPI(
-    title="MyFontMaker",
+    title="FontMakeronPC",
     description="손글씨 사진 한 장으로 내 PC GPU에서 바로 만드는 한글 TrueType(.ttf) 폰트",
     version="1.0.0",
 )
 
 if STATIC_DIR.is_dir():
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+
+def _cleanup_old_workspace_dirs(*, keep: int = MAX_WORKSPACE_DIRS, exclude: set[str] | None = None) -> None:
+    """Keep workspace disk usage bounded by removing oldest session/job directories."""
+    protected = exclude or set()
+    dirs = [
+        p for p in WORKSPACE_DIR.iterdir()
+        if p.is_dir() and p.name not in protected
+    ]
+    if len(dirs) <= keep:
+        return
+    dirs.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+    for stale_dir in dirs[keep:]:
+        shutil.rmtree(stale_dir, ignore_errors=True)
 
 
 def get_font_generator(
@@ -53,13 +69,13 @@ def get_font_generator(
 ) -> BaseFontGenerator:
     """Resolve the active glyph generator backend (Passthrough or LocalMXFontGenerator)."""
     normalized_mode = (mode or "passthrough").strip().lower()
-    if normalized_mode in ("ai_2350", "remote_ai"):
+    if normalized_mode == "ai_2350":
         return LocalMXFontGenerator(
             charset_preset="ksx2350",
             unify_with_ai=unify_with_ai,
             style_adapt=style_adapt,
         )
-    if normalized_mode in ("ai_11317", "remote_ai_full"):
+    if normalized_mode == "ai_11317":
         return LocalMXFontGenerator(
             charset_preset="full_11317",
             unify_with_ai=unify_with_ai,
@@ -157,15 +173,21 @@ def analyze_freehand(
             details={"filename": orig_name},
         )
 
-    raw_bytes = file.file.read()
+    raw_bytes = file.file.read(MAX_UPLOAD_BYTES + 1)
     if not raw_bytes:
         raise InvalidImageError("업로드된 파일이 비어 있습니다.")
+    if len(raw_bytes) > MAX_UPLOAD_BYTES:
+        raise InvalidImageError(
+            f"파일 크기가 너무 큽니다. 최대 {MAX_UPLOAD_BYTES // (1024 * 1024)}MB 이하의 이미지를 업로드해 주세요.",
+            status_code=413,
+        )
 
     weight = stroke_weight.strip().lower()
     if weight not in _ALLOWED_STROKE_WEIGHTS:
         weight = "medium"
 
     session_id = f"fh_{uuid.uuid4().hex[:10]}"
+    _cleanup_old_workspace_dirs(exclude={session_id})
     session_dir = WORKSPACE_DIR / session_id
     crops_dir = session_dir / "crops"
     session_dir.mkdir(parents=True, exist_ok=True)
@@ -218,6 +240,7 @@ def generate_from_freehand(session_id: str, req: FreehandGenerateRequest) -> dic
         raise HTTPException(status_code=404, detail="손글씨 세션을 찾을 수 없습니다.")
 
     job_id = uuid.uuid4().hex[:12]
+    _cleanup_old_workspace_dirs(exclude={session_id, job_id})
     job_dir = WORKSPACE_DIR / job_id
     cropped_dir = job_dir / "cropped"
     glyphs_dir = job_dir / "glyphs"

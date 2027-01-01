@@ -1,1 +1,1 @@
-"""Test suite for MyFontMaker."""
+"""Test suite for FontMakeronPC."""

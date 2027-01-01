@@ -294,10 +294,10 @@ def _make_empty_glyph() -> Glyph:
 
 def _sanitize_font_name(name: str) -> tuple[str, str]:
     """Return (display_family_name, ascii_postscript_name)."""
-    display = name.strip() or "MyFontMaker"
+    display = name.strip() or "FontMakeronPC"
     ps_name = re.sub(r"[^A-Za-z0-9]", "", display)
     if not ps_name:
-        ps_name = "MyFontMaker"
+        ps_name = "FontMakeronPC"
     return display, ps_name[:32]
 
 
@@ -383,7 +383,7 @@ def build_ttf_from_pngs(
     glyph_png_dir: Path,
     output_ttf_path: Path,
     *,
-    font_name: str = "MyFontMaker",
+    font_name: str = "FontMakeronPC",
     svg_dir: Path | None = None,
     sidebearing: int = DEFAULT_SIDEBEARING,
     auto_scale: bool = True,
