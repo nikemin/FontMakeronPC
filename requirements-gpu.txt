@@ -1,0 +1,7 @@
+# AI model dependencies for Local Windows NVIDIA GPU (MX-Font++)
+# NOTE: Install CUDA PyTorch FIRST via `.\.venv\Scripts\python.exe scripts/install_gpu.py`
+# (Using --extra-index-url in a single requirements file can cause pip to install CPU-only torch from PyPI.)
+transformers>=4.45.0
+einops>=0.8.0
+safetensors>=0.4.0
+huggingface_hub>=0.25.0

@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MyFontMaker — 내 손글씨 폰트 만들기</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="hero">
+    <div class="container hero-inner">
+      <div>
+        <h1>MyFontMaker</h1>
+        <p class="subtitle">노트에 쓴 손글씨 사진 한 장으로 내 전용 한글 폰트(.ttf)를 바로 만들어 드립니다.</p>
+      </div>
+      <div id="headerGpuPill" class="gpu-pill">GPU 확인 중...</div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- STEP 1: PHOTO UPLOAD & OCR -->
+    <section class="card">
+      <div class="step-header">
+        <span class="step-badge">1</span>
+        <h2>손글씨 사진 올리기</h2>
+      </div>
+      <p class="desc">
+        흰 종이나 노트에 검은 펜으로 20~50자 정도 쓰고 사진을 올려주세요. 자동으로 글자를 분리해 인식합니다.
+      </p>
+
+      <details class="sample-guide">
+        <summary>무엇을 쓸지 고민된다면? 추천 문장 보기 (자모 골고루 포함)</summary>
+        <div class="suggested-lines">
+          <div>1. 다람쥐 헌 쳇바퀴에 타고파</div>
+          <div>2. 안녕하세요 좋은 날 한글 폰트 만들기</div>
+          <div>3. 맑은 봄바람에 별과 꿈이 피어나요</div>
+        </div>
+      </details>
+
+      <form id="analyzeForm" class="upload-form">
+        <div class="field">
+          <label for="photoInput">손글씨 사진 선택 또는 촬영</label>
+          <label class="dropzone" id="dropzone" for="photoInput">
+            <input
+              type="file"
+              id="photoInput"
+              name="file"
+              accept="image/*"
+              required
+            />
+            <span class="dropzone-text" id="dropzoneText">
+              여기를 클릭해 손글씨 사진을 선택하거나 끌어다 놓으세요
+            </span>
+            <img id="photoPreview" class="photo-preview hidden" alt="손글씨 미리보기" />
+          </label>
+        </div>
+
+        <div class="field">
+          <label for="knownTextInput">내가 쓴 문장 <span class="opt-label">(선택 · 입력하면 오인식 자동 교정)</span></label>
+          <textarea
+            id="knownTextInput"
+            name="known_text"
+            rows="2"
+            class="known-text-input"
+            placeholder="비워두어도 자동 인식됩니다. 정확도를 높이려면 적은 문장을 그대로 입력해 주세요."
+          ></textarea>
+        </div>
+
+        <div class="field">
+          <label>획 굵기 보정</label>
+          <div class="segment-group" role="radiogroup" aria-label="획 굵기 보정">
+            <label class="segment-option">
+              <input type="radio" name="stroke_weight" value="normal" />
+              <span>원본 굵기</span>
+            </label>
+            <label class="segment-option">
+              <input type="radio" name="stroke_weight" value="medium" checked />
+              <span>약간 굵게 (12pt 추천)</span>
+            </label>
+            <label class="segment-option">
+              <input type="radio" name="stroke_weight" value="bold" />
+              <span>굵게 (볼드)</span>
+            </label>
+          </div>
+        </div>
+
+        <button type="submit" id="analyzeBtn" class="btn btn-primary">
+          손글씨 글자 인식하기
+        </button>
+      </form>
+
+      <div id="analyzeStatus" class="status-box hidden" role="status">
+        <div class="spinner"></div>
+        <span>손글씨를 글자별로 분리하고 인식하는 중입니다...</span>
+      </div>
+      <div id="analyzeError" class="alert alert-error hidden" role="alert"></div>
+    </section>
+
+    <!-- STEP 2: REVIEW & GENERATE -->
+    <section id="reviewSection" class="card hidden">
+      <div class="step-header">
+        <span class="step-badge">2</span>
+        <h2>글자 검수 및 폰트 생성</h2>
+      </div>
+
+      <div class="review-toolbar">
+        <div id="reviewSummary" class="review-summary"></div>
+        <div class="review-actions">
+          <button type="button" id="selectUniqueBtn" class="btn btn-secondary btn-sm">중복 제외 자동 선택</button>
+          <button type="button" id="clearAllBtn" class="btn btn-secondary btn-sm">전체 해제</button>
+        </div>
+      </div>
+
+      <div id="reviewWarning" class="alert alert-warn hidden"></div>
+      <p class="desc">
+        잘못 인식된 글자만 클릭해 수정하고, 모양이 어색한 글자는 체크를 해제하세요.
+      </p>
+
+      <div id="cropGrid" class="crop-grid"></div>
+
+      <hr class="divider" />
+
+      <div class="upload-form">
+        <div class="field">
+          <label for="fontNameInput">폰트 이름 (영문 권장)</label>
+          <input
+            type="text"
+            id="fontNameInput"
+            value="MyHandwriting"
+            maxlength="32"
+            placeholder="예: MyHandwriting"
+          />
+        </div>
+
+        <div class="field">
+          <label>생성 범위</label>
+          <div class="mode-grid mode-grid-3" role="radiogroup" aria-label="생성 범위">
+            <label class="mode-card">
+              <input type="radio" name="gen_mode" value="passthrough" checked />
+              <div class="mode-card-body">
+                <strong>채택 글자만</strong>
+                <span>선택한 글자만 즉시 변환 (약 2초)</span>
+              </div>
+            </label>
+            <label class="mode-card">
+              <input type="radio" name="gen_mode" value="ai_2350" />
+              <div class="mode-card-body">
+                <strong>완성형 한글 2,350자</strong>
+                <span>일상 한글 전체 (추천 · 약 20초)</span>
+              </div>
+            </label>
+            <label class="mode-card">
+              <input type="radio" name="gen_mode" value="ai_11317" />
+              <div class="mode-card-body">
+                <strong>풀세트 11,317자</strong>
+                <span>한글 전체 + 자모(ㅋㅋ) + 영문·숫자</span>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div id="aiOptionsBox" class="ai-box is-inactive">
+          <div id="localGpuBadge" class="ai-badge ai-badge-info">
+            내 PC GPU 상태를 확인하는 중...
+          </div>
+          <label class="ai-option-check" for="styleAdaptCheck">
+            <input type="checkbox" id="styleAdaptCheck" checked />
+            <span>
+              <strong>내 필체 정밀 학습 (추천)</strong>
+              <small>자모별 스타일 매칭 + 내 PC GPU 즉석 미세학습(약 5초)으로 내 글씨체 닮음도를 크게 높입니다</small>
+            </span>
+          </label>
+          <label class="ai-option-check" for="unifyAiCheck">
+            <input type="checkbox" id="unifyAiCheck" />
+            <span>
+              <strong>전체 글자 100% AI 통일 생성</strong>
+              <small>직접 쓴 글자는 스타일 참고에만 쓰고 전체를 균일하게 생성 (끄면 원본 유지 + 자동 밸런스 맞춤)</small>
+            </span>
+          </label>
+        </div>
+
+        <button type="button" id="generateBtn" class="btn btn-accent">
+          내 폰트 만들기 (.ttf)
+        </button>
+
+        <div id="genStatus" class="status-box hidden" role="status">
+          <div class="spinner"></div>
+          <span id="genStatusText">폰트를 생성하는 중입니다...</span>
+        </div>
+        <div id="genError" class="alert alert-error hidden" role="alert"></div>
+      </div>
+    </section>
+
+    <!-- STEP 3: PREVIEW & DOWNLOAD -->
+    <section id="resultSection" class="card hidden">
+      <div class="step-header">
+        <span class="step-badge step-badge-done">3</span>
+        <h2>폰트 미리보기 및 다운로드</h2>
+      </div>
+
+      <div id="resultSummary" class="result-summary"></div>
+      <div id="warningBox" class="alert alert-warn hidden"></div>
+
+      <div class="preview-controls">
+        <div class="size-presets">
+          <button type="button" class="preset-btn" data-size="16">12pt</button>
+          <button type="button" class="preset-btn" data-size="24">18pt</button>
+          <button type="button" class="preset-btn active" data-size="40">30pt</button>
+          <button type="button" class="preset-btn" data-size="64">48pt</button>
+        </div>
+        <div class="slider-wrap">
+          <strong id="fontSizeValue">30pt (40px)</strong>
+          <input type="range" id="fontSizeSlider" min="14" max="96" value="40" />
+        </div>
+      </div>
+
+      <textarea
+        id="fontPreviewInput"
+        class="font-preview-textarea"
+        rows="4"
+        placeholder="생성된 폰트로 자유롭게 문장을 입력해 보세요..."
+      ></textarea>
+
+      <div class="glyph-chips-wrap">
+        <div class="char-preview-label">포함된 글자 미리보기 (클릭 시 입력)</div>
+        <div id="includedChips" class="chip-list"></div>
+      </div>
+
+      <div class="actions">
+        <a id="downloadTtfBtn" class="btn btn-primary" href="#" download>
+          TTF 폰트 다운로드
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">MyFontMaker v1.0 · Local GPU AI Font Studio</div>
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
